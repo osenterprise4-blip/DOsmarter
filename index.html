@@ -1,0 +1,915 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Do Smarter — AI Productivity System</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Mono:ital,wght@0,300;0,400;0,500;1,400&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;1,9..40,400&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #080810;
+  --surface: #0e0e1a;
+  --card: #12121e;
+  --border: #1c1c30;
+  --border-bright: #2a2a48;
+  --accent: #6c5ce7;
+  --accent2: #a29bfe;
+  --teal: #00cec9;
+  --amber: #fdcb6e;
+  --coral: #e17055;
+  --green: #00b894;
+  --text: #eeeef8;
+  --muted: #7070a0;
+  --dim: #333350;
+  --ff-display: 'Bebas Neue', sans-serif;
+  --ff-mono: 'DM Mono', monospace;
+  --ff-body: 'DM Sans', sans-serif;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html { scroll-behavior: smooth; }
+
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--ff-body);
+  overflow-x: hidden;
+  cursor: none;
+}
+
+/* Custom cursor */
+#cursor {
+  position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9999;
+  width: 10px; height: 10px; background: var(--accent); border-radius: 50%;
+  transform: translate(-50%, -50%);
+  transition: transform 0.1s, width 0.2s, height 0.2s, background 0.2s;
+  mix-blend-mode: screen;
+}
+#cursor.hovered { width: 36px; height: 36px; background: var(--accent2); opacity: 0.5; }
+#cursor-ring {
+  position: fixed; top: 0; left: 0; pointer-events: none; z-index: 9998;
+  width: 36px; height: 36px; border: 1px solid var(--accent);
+  border-radius: 50%; transform: translate(-50%, -50%);
+  transition: transform 0.25s ease, opacity 0.2s;
+  opacity: 0.4;
+}
+
+/* Grain overlay */
+body::before {
+  content: ''; position: fixed; inset: 0; z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+  pointer-events: none; opacity: 0.35;
+}
+
+/* Grid lines */
+.grid-lines {
+  position: fixed; inset: 0; z-index: 0; pointer-events: none;
+  background-image:
+    linear-gradient(var(--dim) 1px, transparent 1px),
+    linear-gradient(90deg, var(--dim) 1px, transparent 1px);
+  background-size: 80px 80px;
+  opacity: 0.2;
+  mask-image: radial-gradient(ellipse 80% 80% at 50% 50%, black 30%, transparent 100%);
+}
+
+/* NAV */
+nav {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 20px 48px;
+  border-bottom: 1px solid transparent;
+  transition: all 0.3s;
+  backdrop-filter: blur(0px);
+}
+nav.scrolled {
+  background: rgba(8,8,16,0.85);
+  border-bottom-color: var(--border);
+  backdrop-filter: blur(20px);
+}
+.nav-logo {
+  font-family: var(--ff-display);
+  font-size: 26px; letter-spacing: 2px;
+  color: var(--text);
+}
+.nav-logo span { color: var(--accent2); }
+.nav-links { display: flex; align-items: center; gap: 32px; }
+.nav-links a {
+  font-size: 13px; color: var(--muted); text-decoration: none;
+  font-family: var(--ff-mono); letter-spacing: 0.06em;
+  transition: color 0.2s;
+}
+.nav-links a:hover { color: var(--text); }
+.nav-cta {
+  padding: 9px 22px; border-radius: 6px;
+  background: var(--accent); color: #fff;
+  font-size: 13px; font-weight: 500; text-decoration: none;
+  transition: all 0.2s; font-family: var(--ff-body);
+}
+.nav-cta:hover { background: var(--accent2); transform: translateY(-1px); }
+
+/* SECTIONS */
+section { position: relative; z-index: 2; }
+
+/* HERO */
+.hero {
+  min-height: 100vh; display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  padding: 120px 48px 80px; text-align: center;
+  overflow: hidden;
+}
+
+.hero-eyebrow {
+  display: inline-flex; align-items: center; gap: 8px;
+  font-family: var(--ff-mono); font-size: 11px; color: var(--accent2);
+  letter-spacing: 0.15em; text-transform: uppercase;
+  border: 1px solid var(--border-bright); border-radius: 20px;
+  padding: 6px 16px; margin-bottom: 28px;
+  animation: fadeUp 0.8s ease both;
+}
+.hero-eyebrow::before {
+  content: ''; width: 6px; height: 6px; border-radius: 50%;
+  background: var(--accent); animation: pulse 2s infinite;
+}
+
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+.hero-title {
+  font-family: var(--ff-display);
+  font-size: clamp(72px, 12vw, 160px);
+  line-height: 0.9; letter-spacing: 4px;
+  margin-bottom: 16px;
+  animation: fadeUp 0.8s 0.1s ease both;
+}
+.hero-title .line2 { color: var(--accent2); display: block; }
+.hero-title .line3 {
+  display: block;
+  -webkit-text-stroke: 1px var(--border-bright);
+  color: transparent;
+}
+
+.hero-sub {
+  max-width: 520px; font-size: 17px; line-height: 1.65;
+  color: var(--muted); margin: 24px auto 40px;
+  animation: fadeUp 0.8s 0.2s ease both;
+}
+
+.hero-ctas {
+  display: flex; gap: 14px; justify-content: center;
+  animation: fadeUp 0.8s 0.3s ease both;
+}
+.btn-primary {
+  padding: 14px 32px; border-radius: 8px;
+  background: var(--accent); color: #fff;
+  font-size: 15px; font-weight: 500; text-decoration: none;
+  transition: all 0.2s; border: none; cursor: none;
+}
+.btn-primary:hover { background: #7d6ff0; transform: translateY(-2px); box-shadow: 0 12px 40px #6c5ce740; }
+.btn-outline {
+  padding: 14px 32px; border-radius: 8px;
+  background: transparent; color: var(--muted);
+  font-size: 15px; font-weight: 400; text-decoration: none;
+  transition: all 0.2s; border: 1px solid var(--border-bright);
+}
+.btn-outline:hover { border-color: var(--accent2); color: var(--text); }
+
+/* Floating orbs */
+.orb {
+  position: absolute; border-radius: 50%; filter: blur(80px); pointer-events: none;
+}
+.orb1 { width: 500px; height: 500px; background: #6c5ce720; top: -100px; left: -100px; }
+.orb2 { width: 400px; height: 400px; background: #00cec920; top: 200px; right: -100px; }
+.orb3 { width: 300px; height: 300px; background: #fdcb6e15; bottom: 0; left: 40%; }
+
+/* Hero stats ticker */
+.stats-ticker {
+  display: flex; gap: 0; margin-top: 72px; border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); width: 100%; max-width: 800px;
+  animation: fadeUp 0.8s 0.4s ease both;
+}
+.stat-tick {
+  flex: 1; padding: 20px 24px; text-align: center;
+  border-right: 1px solid var(--border);
+}
+.stat-tick:last-child { border-right: none; }
+.stat-tick-num {
+  font-family: var(--ff-display); font-size: 36px; color: var(--accent2);
+  letter-spacing: 2px; display: block;
+}
+.stat-tick-label {
+  font-family: var(--ff-mono); font-size: 10px; color: var(--muted);
+  letter-spacing: 0.1em; text-transform: uppercase; margin-top: 4px;
+}
+
+/* MARQUEE */
+.marquee-section {
+  padding: 0; overflow: hidden; border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border); background: var(--surface);
+}
+.marquee-track {
+  display: flex; gap: 0; animation: marquee 20s linear infinite;
+  white-space: nowrap;
+}
+.marquee-item {
+  display: inline-flex; align-items: center; gap: 16px;
+  padding: 14px 32px; font-family: var(--ff-mono); font-size: 12px;
+  color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase;
+  border-right: 1px solid var(--border); white-space: nowrap;
+}
+.marquee-dot { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); }
+@keyframes marquee { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* FEATURES */
+.features { padding: 120px 48px; }
+.section-header { text-align: center; margin-bottom: 72px; }
+.section-eyebrow {
+  font-family: var(--ff-mono); font-size: 11px; color: var(--accent2);
+  letter-spacing: 0.15em; text-transform: uppercase; margin-bottom: 16px;
+}
+.section-title {
+  font-family: var(--ff-display); font-size: clamp(44px, 6vw, 80px);
+  letter-spacing: 3px; line-height: 0.95;
+}
+.section-title em { color: var(--accent2); font-style: normal; }
+
+.features-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px;
+  background: var(--border); border: 1px solid var(--border);
+  max-width: 1100px; margin: 0 auto;
+}
+.feature-card {
+  background: var(--card); padding: 40px 36px;
+  position: relative; overflow: hidden;
+  transition: background 0.3s;
+}
+.feature-card:hover { background: var(--surface); }
+.feature-card::before {
+  content: attr(data-num);
+  position: absolute; top: -10px; right: 16px;
+  font-family: var(--ff-display); font-size: 100px; color: var(--dim);
+  letter-spacing: -2px; line-height: 1; pointer-events: none;
+  transition: color 0.3s;
+}
+.feature-card:hover::before { color: var(--border-bright); }
+.feature-icon {
+  width: 44px; height: 44px; border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  margin-bottom: 20px; font-size: 20px;
+}
+.feature-name {
+  font-family: var(--ff-display); font-size: 28px; letter-spacing: 1px;
+  margin-bottom: 12px; line-height: 1;
+}
+.feature-desc { font-size: 14px; color: var(--muted); line-height: 1.7; }
+
+/* HOW IT WORKS */
+.how { padding: 120px 48px; background: var(--surface); }
+.steps { display: flex; flex-direction: column; gap: 0; max-width: 800px; margin: 0 auto; }
+.step {
+  display: grid; grid-template-columns: 80px 1fr; gap: 32px;
+  padding: 40px 0; border-bottom: 1px solid var(--border);
+  opacity: 0; transform: translateX(-20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.step.visible { opacity: 1; transform: translateX(0); }
+.step:last-child { border-bottom: none; }
+.step-num {
+  font-family: var(--ff-display); font-size: 64px; color: var(--dim);
+  letter-spacing: -2px; line-height: 1; padding-top: 4px;
+}
+.step-body {}
+.step-tag {
+  font-family: var(--ff-mono); font-size: 10px; color: var(--accent2);
+  letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 10px;
+}
+.step-title { font-family: var(--ff-display); font-size: 36px; letter-spacing: 1px; margin-bottom: 12px; }
+.step-desc { font-size: 15px; color: var(--muted); line-height: 1.7; }
+
+/* APP PREVIEW */
+.preview { padding: 120px 48px; overflow: hidden; }
+.preview-inner { max-width: 1100px; margin: 0 auto; }
+.app-window {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; overflow: hidden; margin-top: 60px;
+  box-shadow: 0 40px 120px #00001880;
+}
+.app-titlebar {
+  background: var(--surface); padding: 14px 20px;
+  display: flex; align-items: center; gap: 8px;
+  border-bottom: 1px solid var(--border);
+}
+.titlebar-dot { width: 12px; height: 12px; border-radius: 50%; }
+.app-body { display: grid; grid-template-columns: 200px 1fr; min-height: 480px; }
+.app-sidebar {
+  background: var(--surface); border-right: 1px solid var(--border);
+  padding: 20px 16px;
+}
+.app-logo-sm {
+  font-family: var(--ff-display); font-size: 20px; letter-spacing: 1px;
+  color: var(--text); margin-bottom: 24px; padding: 0 8px;
+}
+.app-logo-sm span { color: var(--accent2); }
+.sidebar-nav-item {
+  display: flex; align-items: center; gap: 10px;
+  padding: 9px 12px; border-radius: 7px;
+  font-size: 13px; color: var(--muted); margin-bottom: 3px;
+}
+.sidebar-nav-item.active {
+  background: #6c5ce720; color: var(--accent2);
+  border: 1px solid #6c5ce740;
+}
+.sidebar-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.app-content { padding: 28px 32px; }
+.app-greeting { font-family: var(--ff-display); font-size: 32px; letter-spacing: 1px; margin-bottom: 4px; }
+.app-date { font-family: var(--ff-mono); font-size: 11px; color: var(--muted); margin-bottom: 24px; letter-spacing: 0.06em; }
+.mini-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; margin-bottom: 24px; }
+.mini-stat { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+.mini-stat-val { font-family: var(--ff-display); font-size: 28px; letter-spacing: 1px; }
+.mini-stat-lbl { font-family: var(--ff-mono); font-size: 10px; color: var(--muted); margin-top: 2px; letter-spacing: 0.06em; }
+.mini-tasks { display: flex; flex-direction: column; gap: 8px; }
+.mini-task {
+  display: flex; align-items: center; gap: 12px;
+  background: var(--surface); border: 1px solid var(--border);
+  border-radius: 8px; padding: 10px 14px;
+}
+.mini-task-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.mini-task-text { font-size: 13px; flex: 1; }
+.mini-task-badge {
+  font-family: var(--ff-mono); font-size: 10px; padding: 2px 8px;
+  border-radius: 4px; letter-spacing: 0.04em;
+}
+.mini-task-time { font-family: var(--ff-mono); font-size: 11px; color: var(--muted); }
+
+/* TESTIMONIALS */
+.testimonials { padding: 120px 48px; background: var(--surface); }
+.testimonials-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 20px; max-width: 1100px; margin: 60px auto 0;
+}
+.testimonial-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 14px; padding: 28px;
+  opacity: 0; transform: translateY(20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.testimonial-card.visible { opacity: 1; transform: translateY(0); }
+.testimonial-card:hover { border-color: var(--border-bright); }
+.testimonial-quote {
+  font-size: 15px; line-height: 1.7; color: var(--text);
+  margin-bottom: 20px;
+}
+.testimonial-author { display: flex; align-items: center; gap: 12px; }
+.testimonial-avatar {
+  width: 36px; height: 36px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 12px; font-weight: 600; color: #fff; flex-shrink: 0;
+}
+.testimonial-name { font-size: 13px; font-weight: 500; }
+.testimonial-role { font-size: 11px; color: var(--muted); font-family: var(--ff-mono); margin-top: 2px; }
+.stars { color: var(--amber); font-size: 13px; margin-bottom: 16px; letter-spacing: 2px; }
+
+/* PRICING */
+.pricing { padding: 120px 48px; }
+.pricing-grid {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 20px; max-width: 900px; margin: 60px auto 0;
+}
+.pricing-card {
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: 16px; padding: 36px 28px; position: relative;
+  transition: transform 0.2s, border-color 0.2s;
+}
+.pricing-card:hover { transform: translateY(-4px); }
+.pricing-card.featured {
+  border-color: var(--accent); background: var(--surface);
+  box-shadow: 0 0 40px #6c5ce720;
+}
+.pricing-badge {
+  position: absolute; top: -14px; left: 50%; transform: translateX(-50%);
+  background: var(--accent); color: #fff; font-size: 11px; font-weight: 600;
+  padding: 4px 16px; border-radius: 20px; white-space: nowrap;
+  font-family: var(--ff-mono); letter-spacing: 0.06em;
+}
+.pricing-plan { font-family: var(--ff-mono); font-size: 12px; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 16px; }
+.pricing-price { font-family: var(--ff-display); font-size: 56px; letter-spacing: -1px; margin-bottom: 4px; }
+.pricing-period { font-size: 13px; color: var(--muted); margin-bottom: 28px; }
+.pricing-features { list-style: none; display: flex; flex-direction: column; gap: 12px; margin-bottom: 28px; }
+.pricing-features li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+.pricing-features li::before { content: '✓'; color: var(--accent2); font-weight: 600; font-size: 13px; }
+.pricing-btn {
+  width: 100%; padding: 12px; border-radius: 8px; font-size: 14px;
+  font-weight: 500; cursor: none; border: none; font-family: var(--ff-body);
+  transition: all 0.2s;
+}
+.pricing-btn.primary { background: var(--accent); color: #fff; }
+.pricing-btn.primary:hover { background: #7d6ff0; }
+.pricing-btn.outline { background: transparent; color: var(--muted); border: 1px solid var(--border-bright); }
+.pricing-btn.outline:hover { border-color: var(--accent2); color: var(--text); }
+
+/* CTA SECTION */
+.cta-section {
+  padding: 120px 48px; text-align: center;
+  background: var(--surface); position: relative; overflow: hidden;
+}
+.cta-bg {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(ellipse 60% 60% at 50% 50%, #6c5ce712, transparent);
+}
+.cta-title {
+  font-family: var(--ff-display); font-size: clamp(56px, 8vw, 110px);
+  letter-spacing: 4px; line-height: 0.9; margin-bottom: 24px;
+  position: relative; z-index: 1;
+}
+.cta-title span { color: var(--accent2); }
+.cta-sub { font-size: 17px; color: var(--muted); max-width: 480px; margin: 0 auto 40px; position: relative; z-index: 1; }
+.cta-form { display: flex; gap: 12px; max-width: 440px; margin: 0 auto; position: relative; z-index: 1; }
+.cta-input {
+  flex: 1; background: var(--card); border: 1px solid var(--border-bright);
+  color: var(--text); border-radius: 8px; padding: 13px 18px;
+  font-size: 14px; font-family: var(--ff-body); outline: none;
+  transition: border-color 0.2s;
+}
+.cta-input:focus { border-color: var(--accent); }
+.cta-input::placeholder { color: var(--muted); }
+
+/* FOOTER */
+footer {
+  border-top: 1px solid var(--border); padding: 48px;
+  display: flex; align-items: center; justify-content: space-between;
+  position: relative; z-index: 2;
+}
+.footer-logo { font-family: var(--ff-display); font-size: 22px; letter-spacing: 2px; }
+.footer-logo span { color: var(--accent2); }
+.footer-links { display: flex; gap: 28px; }
+.footer-links a { font-size: 12px; color: var(--muted); text-decoration: none; font-family: var(--ff-mono); transition: color 0.2s; }
+.footer-links a:hover { color: var(--text); }
+.footer-copy { font-size: 12px; color: var(--dim); font-family: var(--ff-mono); }
+
+/* ANIMATIONS */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(24px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.reveal {
+  opacity: 0; transform: translateY(20px);
+  transition: opacity 0.7s ease, transform 0.7s ease;
+}
+.reveal.visible { opacity: 1; transform: translateY(0); }
+
+/* Tag colors */
+.tag-trading { background: #6c5ce720; color: #a29bfe; }
+.tag-fitness { background: #00cec920; color: #00cec9; }
+.tag-study { background: #fdcb6e20; color: #fdcb6e; }
+.tag-project { background: #00b89420; color: #00b894; }
+.tag-personal { background: #e1705520; color: #e17055; }
+
+@media (max-width: 900px) {
+  nav { padding: 16px 24px; }
+  .nav-links { display: none; }
+  .hero { padding: 100px 24px 60px; }
+  .features-grid { grid-template-columns: 1fr; }
+  .testimonials-grid { grid-template-columns: 1fr; }
+  .pricing-grid { grid-template-columns: 1fr; }
+  .features, .how, .preview, .testimonials, .pricing, .cta-section { padding: 80px 24px; }
+  .stats-ticker { flex-wrap: wrap; }
+  .app-body { grid-template-columns: 1fr; }
+  .app-sidebar { display: none; }
+  footer { flex-direction: column; gap: 20px; text-align: center; }
+}
+</style>
+</head>
+<body>
+
+<div id="cursor"></div>
+<div id="cursor-ring"></div>
+<div class="grid-lines"></div>
+
+<!-- NAV -->
+<nav id="nav">
+  <div class="nav-logo">DO<span>SMARTER</span></div>
+  <div class="nav-links">
+    <a href="#features">Features</a>
+    <a href="#how">How it works</a>
+    <a href="#pricing">Pricing</a>
+    <a href="#waitlist">Waitlist</a>
+  </div>
+  <a href="#waitlist" class="nav-cta">Get Early Access</a>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+
+  <div class="hero-eyebrow">✦ AI-Powered Productivity System</div>
+
+  <h1 class="hero-title">
+    STOP
+    <span class="line2">PLANNING.</span>
+    <span class="line3">START DOING.</span>
+  </h1>
+
+  <p class="hero-sub">
+    Do Smarter learns who you are, generates your tasks, schedules your day, and keeps you disciplined — automatically.
+  </p>
+
+  <div class="hero-ctas">
+    <a href="#waitlist" class="btn-primary">Join the Waitlist →</a>
+    <a href="#how" class="btn-outline">See How it Works</a>
+  </div>
+
+  <div class="stats-ticker">
+    <div class="stat-tick">
+      <span class="stat-tick-num">10x</span>
+      <div class="stat-tick-label">Faster planning</div>
+    </div>
+    <div class="stat-tick">
+      <span class="stat-tick-num">87%</span>
+      <div class="stat-tick-label">Avg completion rate</div>
+    </div>
+    <div class="stat-tick">
+      <span class="stat-tick-num">4.2h</span>
+      <div class="stat-tick-label">Daily deep work</div>
+    </div>
+    <div class="stat-tick">
+      <span class="stat-tick-num">0</span>
+      <div class="stat-tick-label">Manual planning needed</div>
+    </div>
+  </div>
+</section>
+
+<!-- MARQUEE -->
+<div class="marquee-section">
+  <div class="marquee-track" id="marquee">
+    <div class="marquee-item"><span class="marquee-dot"></span>AI Task Generation</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Smart Scheduling</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Habit Tracking</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Discipline Systems</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Analytics Dashboard</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Personal Profile AI</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Smart Reminders</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Deep Work Blocks</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>AI Task Generation</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Smart Scheduling</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Habit Tracking</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Discipline Systems</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Analytics Dashboard</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Personal Profile AI</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Smart Reminders</div>
+    <div class="marquee-item"><span class="marquee-dot"></span>Deep Work Blocks</div>
+  </div>
+</div>
+
+<!-- FEATURES -->
+<section class="features" id="features">
+  <div class="section-header reveal">
+    <div class="section-eyebrow">What makes it different</div>
+    <h2 class="section-title">IT THINKS<br><em>FOR YOU</em></h2>
+  </div>
+  <div class="features-grid">
+    <div class="feature-card" data-num="01">
+      <div class="feature-icon" style="background:#6c5ce720;">🧠</div>
+      <div class="feature-name" style="color:#a29bfe;">AI TASK GENERATION</div>
+      <p class="feature-desc">Tell Do Smarter who you are once. It builds your entire to-do list every day — tailored to your goals, role, and schedule. No more staring at a blank page.</p>
+    </div>
+    <div class="feature-card" data-num="02">
+      <div class="feature-icon" style="background:#00cec920;">⏰</div>
+      <div class="feature-name" style="color:#00cec9;">SMART REMINDERS</div>
+      <p class="feature-desc">Tasks ring before they're due, not after. The AI calculates lead time, energy levels, and your schedule to place reminders exactly when you need them.</p>
+    </div>
+    <div class="feature-card" data-num="03">
+      <div class="feature-icon" style="background:#fdcb6e20;">📅</div>
+      <div class="feature-name" style="color:#fdcb6e;">AUTO SCHEDULING</div>
+      <p class="feature-desc">Your tasks get slotted into morning, afternoon, and evening blocks automatically. High-priority work lands in your peak focus window. Always.</p>
+    </div>
+    <div class="feature-card" data-num="04">
+      <div class="feature-icon" style="background:#00b89420;">👤</div>
+      <div class="feature-name" style="color:#00b894;">PROFILE SYSTEM</div>
+      <p class="feature-desc">The more you use it, the smarter it gets. Do Smarter learns your patterns, adapts to your habits, and evolves its recommendations over time.</p>
+    </div>
+    <div class="feature-card" data-num="05">
+      <div class="feature-icon" style="background:#e1705520;">📊</div>
+      <div class="feature-name" style="color:#e17055;">PRODUCTIVITY ANALYTICS</div>
+      <p class="feature-desc">See exactly where your time goes. Completion rates, focus streaks, category breakdowns, and weekly scores — all in one clean dashboard.</p>
+    </div>
+    <div class="feature-card" data-num="06">
+      <div class="feature-icon" style="background:#ec489920;">🛡️</div>
+      <div class="feature-name" style="color:#ec4899;">DISCIPLINE ENGINE</div>
+      <p class="feature-desc">Built-in systems to fight procrastination, distractions, and bad habits. Your AI knows your challenges and builds guardrails around them.</p>
+    </div>
+  </div>
+</section>
+
+<!-- HOW IT WORKS -->
+<section class="how" id="how">
+  <div class="section-header reveal">
+    <div class="section-eyebrow">How it works</div>
+    <h2 class="section-title">THREE<br><em>STEPS</em></h2>
+  </div>
+  <div class="steps">
+    <div class="step">
+      <div class="step-num">01</div>
+      <div class="step-body">
+        <div class="step-tag">Profile Setup · 2 minutes</div>
+        <div class="step-title">TELL IT WHO YOU ARE</div>
+        <p class="step-desc">Answer a few questions — your role, goals, schedule, and challenges. Do Smarter builds a deep understanding of who you are and what you're trying to accomplish. This is the last time you'll have to explain yourself to a productivity app.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">02</div>
+      <div class="step-body">
+        <div class="step-tag">AI Generation · Every morning</div>
+        <div class="step-title">GET YOUR PLAN INSTANTLY</div>
+        <p class="step-desc">Every day, your AI generates a complete, prioritized task list based on your profile and goals. It considers deadlines, energy levels, and your peak focus hours to build the optimal plan — before you even open the app.</p>
+      </div>
+    </div>
+    <div class="step">
+      <div class="step-num">03</div>
+      <div class="step-body">
+        <div class="step-tag">Execution · All day</div>
+        <div class="step-title">EXECUTE. NEVER PLAN.</div>
+        <p class="step-desc">Your only job is to execute. Smart reminders fire at the right moment. The AI chat keeps you accountable. Analytics show you growing. Every day you use it, it gets smarter about you.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- APP PREVIEW -->
+<section class="preview" id="preview">
+  <div class="preview-inner">
+    <div class="section-header reveal">
+      <div class="section-eyebrow">The app</div>
+      <h2 class="section-title">BUILT FOR<br><em>BUILDERS</em></h2>
+    </div>
+    <div class="app-window reveal">
+      <div class="app-titlebar">
+        <div class="titlebar-dot" style="background:#ff5f57;"></div>
+        <div class="titlebar-dot" style="background:#febc2e;"></div>
+        <div class="titlebar-dot" style="background:#28c840;"></div>
+        <span style="margin-left:12px;font-family:var(--ff-mono);font-size:12px;color:var(--muted);">dosmarter.app — Dashboard</span>
+      </div>
+      <div class="app-body">
+        <div class="app-sidebar">
+          <div class="app-logo-sm">DO<span>S</span></div>
+          <div class="sidebar-nav-item active"><span class="sidebar-dot"></span> Today</div>
+          <div class="sidebar-nav-item" style="color:var(--muted)"><span class="sidebar-dot"></span> Schedule</div>
+          <div class="sidebar-nav-item" style="color:var(--muted)"><span class="sidebar-dot"></span> AI Chat</div>
+          <div class="sidebar-nav-item" style="color:var(--muted)"><span class="sidebar-dot"></span> Analytics</div>
+          <div class="sidebar-nav-item" style="color:var(--muted)"><span class="sidebar-dot"></span> Profile</div>
+        </div>
+        <div class="app-content">
+          <div class="app-greeting">Good morning, Alex 👋</div>
+          <div class="app-date">FRIDAY, 27 MAR · 8 TASKS · 2 HABITS</div>
+          <div class="mini-stats">
+            <div class="mini-stat">
+              <div class="mini-stat-val" style="color:#a29bfe;">78%</div>
+              <div class="mini-stat-lbl">COMPLETION</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-val" style="color:#00cec9;">12</div>
+              <div class="mini-stat-lbl">DAY STREAK</div>
+            </div>
+            <div class="mini-stat">
+              <div class="mini-stat-val" style="color:#fdcb6e;">86</div>
+              <div class="mini-stat-lbl">SCORE</div>
+            </div>
+          </div>
+          <div class="mini-tasks">
+            <div class="mini-task">
+              <div class="mini-task-dot" style="background:#a29bfe;"></div>
+              <div class="mini-task-text">Pre-market analysis & watchlist</div>
+              <div class="mini-task-badge tag-trading">trading</div>
+              <div class="mini-task-time">9:00 AM</div>
+            </div>
+            <div class="mini-task">
+              <div class="mini-task-dot" style="background:#00cec9;"></div>
+              <div class="mini-task-text">Gym — strength training</div>
+              <div class="mini-task-badge tag-fitness">fitness</div>
+              <div class="mini-task-time">6:30 AM</div>
+            </div>
+            <div class="mini-task">
+              <div class="mini-task-dot" style="background:#00b894;"></div>
+              <div class="mini-task-text">Deep work: resume project</div>
+              <div class="mini-task-badge tag-project">project</div>
+              <div class="mini-task-time">3:00 PM</div>
+            </div>
+            <div class="mini-task">
+              <div class="mini-task-dot" style="background:#fdcb6e;"></div>
+              <div class="mini-task-text">Review lecture notes</div>
+              <div class="mini-task-badge tag-study">study</div>
+              <div class="mini-task-time">12:00 PM</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- TESTIMONIALS -->
+<section class="testimonials">
+  <div class="section-header reveal">
+    <div class="section-eyebrow">Early users</div>
+    <h2 class="section-title">REAL<br><em>RESULTS</em></h2>
+  </div>
+  <div class="testimonials-grid">
+    <div class="testimonial-card">
+      <div class="stars">★★★★★</div>
+      <p class="testimonial-quote">"I've tried every productivity app out there. Do Smarter is the first one that actually thinks for me. My completion rate went from 40% to 82% in two weeks."</p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar" style="background:linear-gradient(135deg,#6c5ce7,#a29bfe);">MR</div>
+        <div>
+          <div class="testimonial-name">Marcus R.</div>
+          <div class="testimonial-role">Engineering student · Trader</div>
+        </div>
+      </div>
+    </div>
+    <div class="testimonial-card" style="transition-delay:0.15s;">
+      <div class="stars">★★★★★</div>
+      <p class="testimonial-quote">"The discipline engine is unreal. It knows my weaknesses and literally builds guardrails around them. I've been consistent for 30 days straight."</p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar" style="background:linear-gradient(135deg,#00cec9,#00b894);">SK</div>
+        <div>
+          <div class="testimonial-name">Sofia K.</div>
+          <div class="testimonial-role">Entrepreneur · Creator</div>
+        </div>
+      </div>
+    </div>
+    <div class="testimonial-card" style="transition-delay:0.3s;">
+      <div class="stars">★★★★★</div>
+      <p class="testimonial-quote">"I used to spend 45 minutes planning my day every morning. Now I open Do Smarter and my plan is already there. Built just for me. Game changer."</p>
+      <div class="testimonial-author">
+        <div class="testimonial-avatar" style="background:linear-gradient(135deg,#fdcb6e,#e17055);">JA</div>
+        <div>
+          <div class="testimonial-name">James A.</div>
+          <div class="testimonial-role">Freelancer · Side hustler</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- PRICING -->
+<section class="pricing" id="pricing">
+  <div class="section-header reveal">
+    <div class="section-eyebrow">Pricing</div>
+    <h2 class="section-title">SIMPLE<br><em>PLANS</em></h2>
+  </div>
+  <div class="pricing-grid">
+    <div class="pricing-card">
+      <div class="pricing-plan">Free</div>
+      <div class="pricing-price">$0</div>
+      <div class="pricing-period">forever</div>
+      <ul class="pricing-features">
+        <li>5 AI-generated tasks/day</li>
+        <li>Basic daily schedule</li>
+        <li>7-day analytics</li>
+        <li>1 habit tracker</li>
+      </ul>
+      <button class="pricing-btn outline">Get Started Free</button>
+    </div>
+    <div class="pricing-card featured">
+      <div class="pricing-badge">MOST POPULAR</div>
+      <div class="pricing-plan">Pro</div>
+      <div class="pricing-price" style="color:#a29bfe;">$9</div>
+      <div class="pricing-period">per month</div>
+      <ul class="pricing-features">
+        <li>Unlimited AI task generation</li>
+        <li>Smart auto-scheduling</li>
+        <li>Full analytics dashboard</li>
+        <li>Unlimited habit tracking</li>
+        <li>AI chat assistant</li>
+        <li>Discipline engine</li>
+      </ul>
+      <button class="pricing-btn primary">Start 14-day Free Trial</button>
+    </div>
+    <div class="pricing-card">
+      <div class="pricing-plan">Teams</div>
+      <div class="pricing-price">$24</div>
+      <div class="pricing-period">per month</div>
+      <ul class="pricing-features">
+        <li>Everything in Pro</li>
+        <li>Up to 5 members</li>
+        <li>Shared goal tracking</li>
+        <li>Team analytics</li>
+        <li>Priority support</li>
+      </ul>
+      <button class="pricing-btn outline">Contact Us</button>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta-section" id="waitlist">
+  <div class="cta-bg"></div>
+  <h2 class="cta-title">READY TO<br><span>DO SMARTER?</span></h2>
+  <p class="cta-sub">Join 2,400+ early users on the waitlist. Get 3 months of Pro free when we launch.</p>
+  <div class="cta-form">
+    <input class="cta-input" type="email" placeholder="your@email.com" id="emailInput" />
+    <button class="btn-primary" id="joinBtn" style="white-space:nowrap;">Join Waitlist →</button>
+  </div>
+  <div id="joinSuccess" style="display:none;margin-top:16px;font-family:var(--ff-mono);font-size:13px;color:#00b894;">✓ You're on the list! We'll be in touch soon.</div>
+</section>
+
+<!-- FOOTER -->
+<footer>
+  <div class="footer-logo">DO<span>SMARTER</span></div>
+  <div class="footer-links">
+    <a href="#">Privacy</a>
+    <a href="#">Terms</a>
+    <a href="#">Twitter</a>
+    <a href="#">Contact</a>
+  </div>
+  <div class="footer-copy">© 2026 DoSmarter · Built with AI</div>
+</footer>
+
+<script>
+// Custom cursor
+const cursor = document.getElementById('cursor');
+const ring = document.getElementById('cursor-ring');
+let mx = 0, my = 0, rx = 0, ry = 0;
+
+document.addEventListener('mousemove', e => { mx = e.clientX; my = e.clientY; });
+
+function animateCursor() {
+  cursor.style.left = mx + 'px'; cursor.style.top = my + 'px';
+  rx += (mx - rx) * 0.12; ry += (my - ry) * 0.12;
+  ring.style.left = rx + 'px'; ring.style.top = ry + 'px';
+  requestAnimationFrame(animateCursor);
+}
+animateCursor();
+
+document.querySelectorAll('a, button, .feature-card, .pricing-card, .testimonial-card, .nav-item').forEach(el => {
+  el.addEventListener('mouseenter', () => cursor.classList.add('hovered'));
+  el.addEventListener('mouseleave', () => cursor.classList.remove('hovered'));
+});
+
+// Nav scroll
+const nav = document.getElementById('nav');
+window.addEventListener('scroll', () => {
+  nav.classList.toggle('scrolled', window.scrollY > 60);
+});
+
+// Scroll reveal
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); } });
+}, { threshold: 0.15 });
+
+document.querySelectorAll('.reveal, .step, .testimonial-card, .stat-tick').forEach(el => observer.observe(el));
+
+// Stat counter animation
+const counters = document.querySelectorAll('.stat-tick-num');
+const counterObs = new IntersectionObserver(entries => {
+  entries.forEach(e => {
+    if (e.isIntersecting) {
+      const el = e.target;
+      const target = el.textContent;
+      const num = parseFloat(target);
+      if (!isNaN(num) && num > 0) {
+        let start = 0; const duration = 1200;
+        const step = timestamp => {
+          if (!start) start = timestamp;
+          const pct = Math.min((timestamp - start) / duration, 1);
+          const val = num * pct;
+          const suffix = target.replace(/[\d.]/g, '');
+          el.textContent = (Number.isInteger(num) ? Math.round(val) : val.toFixed(1)) + suffix;
+          if (pct < 1) requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      }
+      counterObs.unobserve(el);
+    }
+  });
+}, { threshold: 0.5 });
+counters.forEach(el => counterObs.observe(el));
+
+// Waitlist form
+document.getElementById('joinBtn').addEventListener('click', () => {
+  const email = document.getElementById('emailInput').value;
+  if (email && email.includes('@')) {
+    document.getElementById('emailInput').style.display = 'none';
+    document.getElementById('joinBtn').style.display = 'none';
+    document.getElementById('joinSuccess').style.display = 'block';
+  } else {
+    document.getElementById('emailInput').style.borderColor = '#e17055';
+    setTimeout(() => document.getElementById('emailInput').style.borderColor = '', 1500);
+  }
+});
+
+document.getElementById('emailInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') document.getElementById('joinBtn').click();
+});
+
+// Smooth scroll nav
+document.querySelectorAll('a[href^="#"]').forEach(a => {
+  a.addEventListener('click', e => {
+    const target = document.querySelector(a.getAttribute('href'));
+    if (target) { e.preventDefault(); target.scrollIntoView({ behavior: 'smooth' }); }
+  });
+});
+</script>
+</body>
+</html>
